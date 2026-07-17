@@ -7,7 +7,7 @@
   var plugin = Plugins[PLUGIN_NAME];
 
   plugin.no_css = true;
-  plugin._version = 0.3;
+  plugin._version = 0.4;
 
   var ATV_BOOKMARKS = [
     { name: 'ATV Relais (23cm Band)', frequency: 1280000000, modulation: 'atv' },
@@ -22,8 +22,6 @@
   var pendingEval = null;
   var hlsInstance = null;
   var activeState = null;
-  var modeButtonsCreated = false;
-  var digInjected = false;
   var dom = {
     panel: null,
     header: null,
@@ -72,123 +70,43 @@
     if (typeof window.OPENATV_HLS_URL === 'string' && window.OPENATV_HLS_URL.trim()) {
       return window.OPENATV_HLS_URL.trim();
     }
-
     var host = window.location.hostname || '127.0.0.1';
     return 'http://' + host + ':8888/atv/index.m3u8';
   }
 
   function ensureStyles() {
-    if (document.getElementById('openatv-player-inline-style')) {
-      return;
-    }
-
-    var style = document.createElement('style');
-    style.id = 'openatv-player-inline-style';
-    style.textContent = '\
-      #openatv-mode-strip {\
-        display: flex;\
-        gap: 4px;\
-        margin-top: 6px;\
-        flex-wrap: wrap;\
-      }\
-      #openatv-mode-strip .openatv-mode-btn {\
-        min-width: 50px;\
-        text-align: center;\
-        font-size: 11px;\
-        padding: 4px 6px;\
-        cursor: pointer;\
-        border: 1px solid rgba(255,255,255,0.15);\
-        border-radius: 4px;\
-        background: rgba(255,255,255,0.05);\
-        color: #ccc;\
-      }\
-      #openatv-mode-strip .openatv-mode-btn:hover {\
-        background: rgba(255,255,255,0.12);\
-      }\
-      #openatv-mode-strip .openatv-mode-btn.active {\
-        background: #ffd34d;\
-        color: #111;\
-        border-color: #ffd34d;\
-      }\
-      #openatv-player-panel {\
-        position: fixed;\
-        top: 76px;\
-        right: 20px;\
-        width: min(440px, calc(100vw - 40px));\
-        background: rgba(0, 0, 0, 0.9);\
-        color: #fff;\
-        border: 1px solid rgba(255, 211, 77, 0.55);\
-        border-radius: 10px;\
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);\
-        z-index: 1200;\
-        overflow: hidden;\
-        backdrop-filter: blur(6px);\
-      }\
-      #openatv-player-panel .openatv-header {\
-        display: flex;\
-        justify-content: space-between;\
-        align-items: center;\
-        gap: 10px;\
-        padding: 10px 14px 6px;\
-        font-weight: 600;\
-      }\
-      #openatv-player-panel .openatv-meta {\
-        padding: 0 14px 10px;\
-        color: #d8d8d8;\
-        font-size: 12px;\
-      }\
-      #openatv-player-panel video {\
-        display: block;\
-        width: 100%;\
-        aspect-ratio: 16 / 9;\
-        background: #000;\
-      }\
-      #openatv-player-panel .openatv-close {\
-        cursor: pointer;\
-        border: 0;\
-        background: rgba(255, 255, 255, 0.08);\
-        color: #fff;\
-        border-radius: 6px;\
-        padding: 6px 8px;\
-      }\
-      .openwebrx-secondary-demod-listbox option[data-openatv="atv"] {\
-        font-weight: bold;\
-        color: #ffd34d;\
-      }\
-      @media (max-width: 900px) {\
-        #openatv-player-panel {\
-          left: 10px;\
-          right: 10px;\
-          width: auto;\
-          top: auto;\
-          bottom: 12px;\
-        }\
-      }\
-    ';
-    document.head.appendChild(style);
+    if (document.getElementById('openatv-player-inline-style')) return;
+    var s = document.createElement('style');
+    s.id = 'openatv-player-inline-style';
+    s.textContent =
+      '#openatv-mode-strip{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}' +
+      '#openatv-mode-strip .openatv-btn{min-width:50px;text-align:center;font-size:11px;padding:4px 6px;cursor:pointer;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.05);color:#ccc}' +
+      '#openatv-mode-strip .openatv-btn:hover{background:rgba(255,255,255,0.12)}' +
+      '#openatv-mode-strip .openatv-btn.active{background:#ffd34d;color:#111;border-color:#ffd34d}' +
+      '#openatv-player-panel{position:fixed;top:76px;right:20px;width:min(440px,calc(100vw - 40px));background:rgba(0,0,0,0.9);color:#fff;border:1px solid rgba(255,211,77,0.55);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,0.4);z-index:1200;overflow:hidden;backdrop-filter:blur(6px)}' +
+      '#openatv-player-panel .openatv-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px 6px;font-weight:600}' +
+      '#openatv-player-panel .openatv-meta{padding:0 14px 10px;color:#d8d8d8;font-size:12px}' +
+      '#openatv-player-panel video{display:block;width:100%;aspect-ratio:16/9;background:#000}' +
+      '#openatv-player-panel .openatv-close{cursor:pointer;border:0;background:rgba(255,255,255,0.08);color:#fff;border-radius:6px;padding:6px 8px}' +
+      '@media(max-width:900px){#openatv-player-panel{left:10px;right:10px;width:auto;top:auto;bottom:12px}}';
+    document.head.appendChild(s);
   }
 
   function updateModeButtons() {
     var keys = Object.keys(dom.buttons);
     for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
-      if (dom.buttons[key]) {
-        dom.buttons[key].classList.toggle('active', manualMode === key);
+      if (dom.buttons[keys[i]]) {
+        dom.buttons[keys[i]].classList.toggle('active', manualMode === keys[i]);
       }
     }
   }
 
-  function createModeButtons() {
-    if (modeButtonsCreated) {
-      updateModeButtons();
-      return;
-    }
+  function injectModeButtons() {
+    var container = document.querySelector('.openwebrx-modes');
+    if (!container) return;
 
-    var modeContainer = document.querySelector('.openwebrx-modes');
-    if (!modeContainer) {
-      window.setTimeout(createModeButtons, 500);
-      return;
-    }
+    var existing = document.getElementById('openatv-mode-strip');
+    if (existing) existing.parentNode.removeChild(existing);
 
     var strip = document.createElement('div');
     strip.id = 'openatv-mode-strip';
@@ -199,53 +117,40 @@
       { label: 'OFF', mode: 'off' }
     ];
 
+    dom.buttons = {};
     for (var i = 0; i < items.length; i++) {
-      var item = items[i];
-      var button = document.createElement('div');
-      button.className = 'openatv-mode-btn';
-      button.textContent = item.label;
-      button.dataset.mode = item.mode;
-      button.addEventListener('click', (function (m) {
-        return function () {
-          manualMode = m === 'off' ? null : m;
+      (function (item) {
+        var btn = document.createElement('div');
+        btn.className = 'openatv-btn';
+        btn.textContent = item.label;
+        btn.dataset.openatvMode = item.mode;
+        btn.addEventListener('click', function () {
+          manualMode = item.mode === 'off' ? null : item.mode;
           updateModeButtons();
           scheduleEvaluate('manual-toggle');
-        };
-      })(item.mode));
-      strip.appendChild(button);
-      if (item.mode !== 'off') {
-        dom.buttons[item.mode] = button;
-      }
+        });
+        strip.appendChild(btn);
+        if (item.mode !== 'off') dom.buttons[item.mode] = btn;
+      })(items[i]);
     }
 
-    modeContainer.appendChild(strip);
-    modeButtonsCreated = true;
+    container.appendChild(strip);
     updateModeButtons();
   }
 
-  function injectAtvIntoDigDropdown() {
-    if (digInjected) {
-      return;
-    }
-
+  function injectDigOption() {
     var dropdown = document.querySelector('.openwebrx-secondary-demod-listbox');
-    if (!dropdown) {
-      return;
-    }
-
-    var existing = dropdown.querySelector('option[data-openatv="atv"]');
-    if (existing) {
-      return;
-    }
+    if (!dropdown) return;
+    if (dropdown.querySelector('option[data-openatv="atv"]')) return;
 
     var option = document.createElement('option');
     option.value = 'atv';
     option.textContent = 'ATV';
     option.dataset.openatv = 'atv';
 
-    var firstOption = dropdown.querySelector('option[value="none"]');
-    if (firstOption && firstOption.nextSibling) {
-      dropdown.insertBefore(option, firstOption.nextSibling);
+    var noneOpt = dropdown.querySelector('option[value="none"]');
+    if (noneOpt && noneOpt.nextSibling) {
+      dropdown.insertBefore(option, noneOpt.nextSibling);
     } else {
       dropdown.insertBefore(option, dropdown.firstChild);
     }
@@ -258,15 +163,16 @@
       }
     });
 
-    digInjected = true;
-    log('ATV injected into DIG dropdown');
+    log('ATV option added to DIG dropdown');
+  }
+
+  function reinjectAll() {
+    injectModeButtons();
+    injectDigOption();
   }
 
   function ensureHlsLibrary() {
-    if (window.Hls) {
-      return Promise.resolve();
-    }
-
+    if (window.Hls) return Promise.resolve();
     return new Promise(function (resolve, reject) {
       var existing = document.querySelector('script[data-openatv-hls]');
       if (existing) {
@@ -274,7 +180,6 @@
         existing.addEventListener('error', reject, { once: true });
         return;
       }
-
       var script = document.createElement('script');
       script.src = HLS_JS_URL;
       script.async = true;
@@ -286,21 +191,9 @@
   }
 
   function destroyPlayer() {
-    if (hlsInstance) {
-      hlsInstance.destroy();
-      hlsInstance = null;
-    }
-
-    if (dom.video) {
-      dom.video.pause();
-      dom.video.removeAttribute('src');
-      dom.video.load();
-    }
-
-    if (dom.panel && dom.panel.parentNode) {
-      dom.panel.parentNode.removeChild(dom.panel);
-    }
-
+    if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+    if (dom.video) { dom.video.pause(); dom.video.removeAttribute('src'); dom.video.load(); }
+    if (dom.panel && dom.panel.parentNode) dom.panel.parentNode.removeChild(dom.panel);
     dom.panel = null;
     dom.header = null;
     dom.meta = null;
@@ -309,10 +202,7 @@
   }
 
   function ensurePanel() {
-    if (dom.panel) {
-      return;
-    }
-
+    if (dom.panel) return;
     var panel = document.createElement('section');
     panel.id = 'openatv-player-panel';
 
@@ -347,7 +237,6 @@
     panel.appendChild(header);
     panel.appendChild(meta);
     panel.appendChild(video);
-
     document.body.appendChild(panel);
 
     dom.panel = panel;
@@ -358,51 +247,31 @@
 
   function attachStream(state) {
     ensurePanel();
-
     var streamUrl = getStreamUrl();
     dom.header.textContent = state.reasonTitle;
     dom.meta.textContent = state.reasonText + ' | ' + streamUrl;
 
-    if (activeState && activeState.streamUrl === streamUrl && activeState.signature === state.signature) {
-      return;
-    }
+    if (activeState && activeState.streamUrl === streamUrl && activeState.signature === state.signature) return;
 
-    if (hlsInstance) {
-      hlsInstance.destroy();
-      hlsInstance = null;
-    }
+    if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
 
     var video = dom.video;
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = streamUrl;
       video.play().catch(function () {});
-      activeState = {
-        signature: state.signature,
-        streamUrl: streamUrl
-      };
+      activeState = { signature: state.signature, streamUrl: streamUrl };
       return;
     }
 
     ensureHlsLibrary().then(function () {
-      if (!window.Hls || !window.Hls.isSupported()) {
-        throw new Error('HLS is not supported in this browser.');
-      }
-
-      hlsInstance = new window.Hls({
-        lowLatencyMode: true,
-        backBufferLength: 30
-      });
+      if (!window.Hls || !window.Hls.isSupported()) throw new Error('HLS not supported');
+      hlsInstance = new window.Hls({ lowLatencyMode: true, backBufferLength: 30 });
       hlsInstance.loadSource(streamUrl);
       hlsInstance.attachMedia(video);
-      hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
-        video.play().catch(function () {});
-      });
-      activeState = {
-        signature: state.signature,
-        streamUrl: streamUrl
-      };
+      hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () { video.play().catch(function () {}); });
+      activeState = { signature: state.signature, streamUrl: streamUrl };
     }).catch(function (err) {
-      dom.meta.textContent = 'Unable to start HLS playback: ' + err.message;
+      dom.meta.textContent = 'HLS error: ' + err.message;
       log(err);
     });
   }
@@ -415,9 +284,7 @@
     var explicitMode = effectiveMode === 'atv' || effectiveMode === 'datv' ? effectiveMode : '';
     var shouldShow = !!bookmark || !!explicitMode;
 
-    if (!shouldShow) {
-      return null;
-    }
+    if (!shouldShow) return null;
 
     if (bookmark) {
       return {
@@ -437,11 +304,7 @@
   function evaluatePlayer() {
     updateModeButtons();
     var state = computeState();
-    if (!state) {
-      destroyPlayer();
-      return;
-    }
-
+    if (!state) { destroyPlayer(); return; }
     attachStream(state);
   }
 
@@ -461,67 +324,59 @@
 
     ensureStyles();
 
+    // Wrap DemodulatorPanel.prototype.render to re-inject after each render
+    Plugins.utils.on_ready(function () {
+      log('wrapping DemodulatorPanel.render');
+
+      Plugins.utils.wrap_func(
+        'render',
+        function (orig, thisArg, args) {
+          return true;
+        },
+        function (res, thisArg, args) {
+          window.setTimeout(reinjectAll, 50);
+          return res;
+        },
+        DemodulatorPanel.prototype
+      );
+
+      reinjectAll();
+    });
+
     $(document).on('event:owrx_initialized', function () {
       window.setTimeout(function () {
-        createModeButtons();
-        injectAtvIntoDigDropdown();
+        reinjectAll();
         scheduleEvaluate('init');
       }, 300);
     });
 
     $(document).on('event:profile_changed', function () {
+      window.setTimeout(reinjectAll, 200);
       scheduleEvaluate('profile-change');
     });
 
-    Plugins.utils.wrap_func(
-      'set_offset_frequency',
-      function () { return true; },
-      function () {
-        scheduleEvaluate('frequency-change');
-      },
-      Demodulator.prototype
-    );
+    Plugins.utils.on_ready(function () {
+      Plugins.utils.wrap_func(
+        'set_offset_frequency',
+        function () { return true; },
+        function () { scheduleEvaluate('frequency-change'); },
+        Demodulator.prototype
+      );
 
-    Plugins.utils.wrap_func(
-      'setMode',
-      function (orig, thisArg, args) {
-        var requested = normalizeMode(args[0]);
-        if (requested !== 'atv' && requested !== 'datv') {
-          manualMode = null;
-        }
-        return true;
-      },
-      function () {
-        window.setTimeout(function () {
-          createModeButtons();
-          injectAtvIntoDigDropdown();
-          scheduleEvaluate('mode-change');
-        }, 200);
-      },
-      DemodulatorPanel.prototype
-    );
-
-    Plugins.utils.wrap_func(
-      'setCenterFrequency',
-      function () { return true; },
-      function () {
-        scheduleEvaluate('profile-change');
-      },
-      DemodulatorPanel.prototype
-    );
+      Plugins.utils.wrap_func(
+        'setCenterFrequency',
+        function () { return true; },
+        function () { scheduleEvaluate('profile-change'); },
+        DemodulatorPanel.prototype
+      );
+    });
 
     window.setTimeout(function () {
-      createModeButtons();
-      injectAtvIntoDigDropdown();
+      reinjectAll();
       scheduleEvaluate('late-init');
-    }, 1500);
+    }, 2000);
 
-    window.setTimeout(function () {
-      injectAtvIntoDigDropdown();
-    }, 3000);
-    window.setTimeout(function () {
-      injectAtvIntoDigDropdown();
-    }, 6000);
+    window.setTimeout(reinjectAll, 4000);
 
     return true;
   };
