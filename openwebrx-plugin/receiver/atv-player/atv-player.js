@@ -7,7 +7,7 @@
   const plugin = Plugins[PLUGIN_NAME];
 
   plugin.no_css = true;
-  plugin._version = 0.1;
+  plugin._version = 0.2;
 
   const ATV_BOOKMARKS = [
     { name: 'ATV Relais (23cm Band)', frequency: 1280000000, modulation: 'atv' },
@@ -22,12 +22,14 @@
   let pendingEval = null;
   let hlsInstance = null;
   let activeState = null;
+  let digDropdownInjected = false;
   let dom = {
     panel: null,
     header: null,
     meta: null,
     video: null,
-    buttons: {}
+    buttons: {},
+    digOption: null
   };
 
   function log() {
@@ -138,6 +140,20 @@
         border-radius: 6px;
         padding: 6px 8px;
       }
+      #openatv-decoder-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: #ffd34d;
+        color: #111;
+        font-size: 11px;
+        font-weight: 700;
+        margin-left: 8px;
+        vertical-align: middle;
+      }
+      #openatv-decoder-badge.hidden {
+        display: none;
+      }
       @media (max-width: 900px) {
         #openatv-player-panel {
           left: 10px;
@@ -155,6 +171,99 @@
     Object.keys(dom.buttons).forEach(function (key) {
       dom.buttons[key].classList.toggle('active', manualMode === key);
     });
+  }
+
+  // Inject ATV option into the digital modes dropdown
+  function injectAtvIntoDigDropdown() {
+    if (digDropdownInjected) {
+      return;
+    }
+
+    // Try to find the digital modes dropdown using various selectors
+    var selectors = [
+      '#openwebrx-panel-receiver .openwebrx-digital-modes select',
+      '#openwebrx-panel-receiver select[name="digital_mode"]',
+      '#openwebrx-panel-receiver .openwebrx-digimodes select',
+      '#openwebrx-panel-receiver .openwebrx-secondary select',
+      '#openwebrx-panel-receiver select'
+    ];
+
+    var dropdown = null;
+    for (var i = 0; i < selectors.length; i++) {
+      dropdown = document.querySelector(selectors[i]);
+      if (dropdown) {
+        break;
+      }
+    }
+
+    if (!dropdown) {
+      return;
+    }
+
+    // Check if ATV option already exists
+    var existingOption = dropdown.querySelector('option[data-openatv="atv"]');
+    if (existingOption) {
+      return;
+    }
+
+    // Create ATV option
+    var option = document.createElement('option');
+    option.value = 'atv';
+    option.textContent = 'ATV';
+    option.dataset.openatv = 'atv';
+    option.style.fontWeight = 'bold';
+    option.style.color = '#ffd34d';
+
+    // Insert at the top of the dropdown
+    if (dropdown.firstChild) {
+      dropdown.insertBefore(option, dropdown.firstChild);
+    } else {
+      dropdown.appendChild(option);
+    }
+
+    // Handle selection change
+    dropdown.addEventListener('change', function () {
+      if (dropdown.value === 'atv') {
+        manualMode = 'atv';
+        updateModeButtons();
+        scheduleEvaluate('dig-dropdown-atv');
+      }
+    });
+
+    dom.digOption = option;
+    digDropdownInjected = true;
+    log('ATV injected into digital modes dropdown');
+  }
+
+  // Update the decoder mode badge display
+  function updateDecoderBadge() {
+    var badge = document.getElementById('openatv-decoder-badge');
+    var state = computeState();
+
+    if (!state) {
+      if (badge) {
+        badge.classList.add('hidden');
+      }
+      return;
+    }
+
+    // Find or create the badge element
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.id = 'openatv-decoder-badge';
+      badge.classList.add('hidden');
+
+      // Try to find the mode display area to append the badge
+      var modeContainer = document.querySelector('#openwebrx-panel-receiver .openwebrx-modes');
+      if (modeContainer) {
+        modeContainer.appendChild(badge);
+      }
+    }
+
+    // Show the badge with the current ATV/DATV mode
+    var modeLabel = manualMode ? manualMode.toUpperCase() : 'ATV';
+    badge.textContent = modeLabel;
+    badge.classList.remove('hidden');
   }
 
   function createModeButtons() {
@@ -194,6 +303,9 @@
 
     modeContainer.appendChild(strip);
     updateModeButtons();
+
+    // Also try to inject ATV into the DIG dropdown
+    injectAtvIntoDigDropdown();
   }
 
   function ensureHlsLibrary() {
@@ -295,7 +407,7 @@
 
     const streamUrl = getStreamUrl();
     dom.header.textContent = state.reasonTitle;
-    dom.meta.textContent = state.reasonText + ' • ' + streamUrl;
+    dom.meta.textContent = state.reasonText + ' \u2022 ' + streamUrl;
 
     if (activeState && activeState.streamUrl === streamUrl && activeState.signature === state.signature) {
       return;
@@ -357,19 +469,20 @@
       return {
         signature: [bookmark.name, frequency, explicitMode || bookmark.modulation].join('|'),
         reasonTitle: explicitMode ? (explicitMode.toUpperCase() + ' Live Video') : 'ATV Bookmark Active',
-        reasonText: bookmark.name + ' • ' + formatFrequency(frequency)
+        reasonText: bookmark.name + ' \u2022 ' + formatFrequency(frequency)
       };
     }
 
     return {
       signature: ['manual', frequency, explicitMode].join('|'),
       reasonTitle: explicitMode.toUpperCase() + ' Live Video',
-      reasonText: 'Manual ' + explicitMode.toUpperCase() + ' mode • ' + formatFrequency(frequency)
+      reasonText: 'Manual ' + explicitMode.toUpperCase() + ' mode \u2022 ' + formatFrequency(frequency)
     };
   }
 
   function evaluatePlayer() {
     updateModeButtons();
+    updateDecoderBadge();
     const state = computeState();
     if (!state) {
       destroyPlayer();
@@ -402,6 +515,13 @@
 
     $(document).on('event:profile_changed', function () {
       scheduleEvaluate('profile-change');
+    });
+
+    // Listen for bookmarks update to try injecting into DIG dropdown
+    $(document).on('server:bookmarks:after', function () {
+      window.setTimeout(function () {
+        injectAtvIntoDigDropdown();
+      }, 500);
     });
 
     Plugins.utils.wrap_func(
@@ -442,6 +562,14 @@
       createModeButtons();
       scheduleEvaluate('late-init');
     }, 800);
+
+    // Retry DIG dropdown injection with increasing delays
+    window.setTimeout(function () {
+      injectAtvIntoDigDropdown();
+    }, 2000);
+    window.setTimeout(function () {
+      injectAtvIntoDigDropdown();
+    }, 5000);
 
     return true;
   };

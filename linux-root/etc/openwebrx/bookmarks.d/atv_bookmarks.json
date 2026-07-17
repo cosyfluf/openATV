@@ -2,21 +2,21 @@
   {
     "name": "ATV Relais (23cm Band)",
     "frequency": 1280000000,
-    "modulation": "atv",
+    "modulation": "nfm",
     "description": "23cm amateur television relay",
     "scannable": false
   },
   {
     "name": "ATV Relais (13cm Band)",
     "frequency": 2400000000,
-    "modulation": "atv",
+    "modulation": "nfm",
     "description": "13cm amateur television relay",
     "scannable": false
   },
   {
     "name": "QO-100 DATV Beacon",
     "frequency": 10491500000,
-    "modulation": "datv",
+    "modulation": "nfm",
     "description": "QO-100 digital amateur television beacon",
     "scannable": false
   }
