@@ -1,0 +1,19 @@
+[Unit]
+Description=ATV/DATV HLS publisher for OpenWebRX+
+After=network-online.target mediamtx.service
+Wants=network-online.target
+Requires=mediamtx.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/atv-streamer
+Environment=SERVER_HOST=127.0.0.1
+Environment=RTMP_URL=rtmp://127.0.0.1:1935/atv
+Environment=HLS_URL=http://127.0.0.1:8888/atv/index.m3u8
+Environment=ATV_MODE=auto
+ExecStart=/usr/local/bin/atv-streamer.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+# Optional overrides for /usr/local/bin/atv-streamer.sh
+
+# Keep auto to prefer hook commands first, then a file source, then the generated test card.
+ATV_MODE=auto
+
+# Media directory scanned for fallback video files or IQ captures.
+ATV_MEDIA_DIR=/var/lib/openwebrx/atv
+
+# Override the published URLs if MediaMTX listens elsewhere.
+SERVER_HOST=127.0.0.1
+RTMP_URL=rtmp://127.0.0.1:1935/atv
+HLS_URL=http://127.0.0.1:8888/atv/index.m3u8
+
+# Optional direct file source.
+# ATV_SOURCE_FILE=/var/lib/openwebrx/atv/example.ts
+
+# Optional IQ recording path.
+# ATV_IQ_RECORDING=/var/lib/openwebrx/atv/sample.cf32
+
+# Analog hook example:
+# ATV_MODE=analog
+# ATV_ANALOG_HOOK='ffmpeg -hide_banner -loglevel warning -f video4linux2 -i /dev/video0 -f alsa -i default -c:v libx264 -preset veryfast -tune zerolatency -c:a aac -ar 48000 -b:a 128k -f flv rtmp://127.0.0.1:1935/atv'
+
+# DATV hook example:
+# ATV_MODE=datv
+# ATV_DATV_HOOK='leandvb --fd-info 1 --fd-const 2 --fd-spectrum 3 ... | ffmpeg -hide_banner -loglevel warning -i - -c:v libx264 -preset veryfast -tune zerolatency -c:a aac -ar 48000 -b:a 128k -f flv rtmp://127.0.0.1:1935/atv'
