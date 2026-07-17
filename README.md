@@ -55,6 +55,7 @@ For most people, use these three commands on the OpenWebRX host or Raspberry Pi:
 ```bash
 git clone https://github.com/cosyfluf/openATV
 cd openATV
+chmod +x install_openatv.sh
 sudo ./install_openatv.sh
 ```
 
@@ -71,6 +72,7 @@ If you update the repo later, use:
 ```bash
 cd openATV
 git pull
+chmod +x install_openatv.sh
 sudo ./install_openatv.sh
 ```
 
