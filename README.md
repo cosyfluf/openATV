@@ -1,6 +1,6 @@
 # OpenWebRX+ ATV extension
 
-This repo contains an update-safe ATV/DATV video integration for OpenWebRX+ on Ubuntu Noble. It is split into three parts:
+This repo contains an update-safe ATV/DATV video integration for OpenWebRX+ on Ubuntu Noble and Raspberry Pi systems running OpenWebRX+. It is split into three parts:
 
 1. `linux-root/etc/openwebrx/bookmarks.d/atv_bookmarks.json`
 2. `linux-root/etc/mediamtx/mediamtx.yml`, `linux-root/usr/local/bin/install-mediamtx.sh`, `linux-root/usr/local/bin/atv-streamer.sh`, and the systemd units
@@ -20,6 +20,7 @@ That keeps the extension update-safe while still giving you a manual override pa
 
 ```text
 .
+├── install_openatv.sh
 ├── README.md
 ├── deploy_atv_plugin.sh
 ├── linux-root
@@ -47,12 +48,81 @@ That keeps the extension update-safe while still giving you a manual override pa
         └── init.js
 ```
 
-## Install on Ubuntu Noble
+## Easy install
+
+For most people, use these three commands on the OpenWebRX host or Raspberry Pi:
+
+```bash
+git clone https://github.com/cosyfluf/openATV
+cd openATV
+sudo ./install_openatv.sh
+```
+
+That installer will:
+
+- install the required packages
+- auto-detect the correct MediaMTX build for `amd64`, `arm64`, or `armv7`
+- install the bookmarks, streamer, config, and systemd services
+- enable and start the services
+- deploy the OpenWebRX+ plugin automatically
+
+If you update the repo later, use:
+
+```bash
+cd openATV
+git pull
+sudo ./install_openatv.sh
+```
+
+## Quick test
+
+After the install finishes:
+
+1. Open OpenWebRX+ in your browser.
+2. Tune to `1280.000 MHz`, `2400.000 MHz`, or `10491.500 MHz`.
+3. The ATV player should appear automatically.
+4. Tune away again and the video player should disappear.
+
+The backend works without real ATV hardware for the first test. If no live source is configured, `atv-streamer.sh` publishes a generated ATV test card with a clock and tone.
+
+You can also test the HLS stream directly:
+
+```bash
+curl -I http://127.0.0.1:8888/atv/index.m3u8
+```
+
+Or open this in VLC:
+
+```text
+http://YOUR-PI-IP:8888/atv/index.m3u8
+```
+
+## One-line install
+
+If you want a single paste block:
+
+```bash
+git clone https://github.com/cosyfluf/openATV && cd openATV && sudo ./install_openatv.sh
+```
+
+## Restore after updates
+
+If an OpenWebRX+ package update clears the plugin directory, restore it with:
+
+```bash
+cd openATV
+sudo ./deploy_atv_plugin.sh
+```
+
+## Manual install
+
+If you prefer to install each part yourself, use the steps below.
 
 Run the following from the project root on the Ubuntu host:
 
 ```bash
-chmod +x deploy_atv_plugin.sh \
+chmod +x install_openatv.sh \
+  deploy_atv_plugin.sh \
   linux-root/usr/local/bin/install-mediamtx.sh \
   linux-root/usr/local/bin/atv-streamer.sh
 ```
@@ -61,24 +131,24 @@ chmod +x deploy_atv_plugin.sh \
 
 ```bash
 sudo apt update
-sudo apt install -y ffmpeg curl tar
+sudo apt install -y ffmpeg curl tar python3
 ```
 
 Install `leandvb` separately if you want live DATV demodulation. The streamer script works without it and will fall back to a file source or generated test card.
 
-### 2. Install the bookmark file
+### 2. Install MediaMTX
+
+```bash
+sudo linux-root/usr/local/bin/install-mediamtx.sh
+sudo install -Dm644 linux-root/etc/mediamtx/mediamtx.yml /etc/mediamtx/mediamtx.yml
+```
+
+### 3. Install the bookmark file
 
 ```bash
 sudo install -Dm644 \
   linux-root/etc/openwebrx/bookmarks.d/atv_bookmarks.json \
   /etc/openwebrx/bookmarks.d/atv_bookmarks.json
-```
-
-### 3. Install MediaMTX
-
-```bash
-sudo linux-root/usr/local/bin/install-mediamtx.sh
-sudo install -Dm644 linux-root/etc/mediamtx/mediamtx.yml /etc/mediamtx/mediamtx.yml
 ```
 
 ### 4. Install the streamer and optional environment file
@@ -114,8 +184,6 @@ The deploy script:
 - restarts OpenWebRX if it can auto-detect the service name
 
 ### 7. Verify the stream
-
-From the Ubuntu host:
 
 ```bash
 systemctl status mediamtx.service --no-pager
@@ -154,14 +222,5 @@ This stack is configured around the default MediaMTX listener ports:
 - `8888/tcp` for HLS playback
 
 The plugin uses `http://<current-openwebrx-host>:8888/atv/index.m3u8` unless you override it with `window.OPENATV_HLS_URL`.
-
-## Restore after apt upgrades
-
-If an OpenWebRX+ package update clears the plugin directory, restore it with:
-
-```bash
-cd /path/to/this/project
-sudo ./deploy_atv_plugin.sh
-```
 
 That is the intended one-command restore path.
