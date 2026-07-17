@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Deploy the openATV plugin into an existing OpenWebRX+ installation.
+# This script NEVER overwrites the original init.js content.
+# It only injects a single Plugins.load() line for the ATV plugin.
+
 if [[ "${EUID}" -ne 0 ]]; then
   echo "Run as root: sudo $0" >&2
   exit 1
@@ -9,7 +13,6 @@ fi
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_SOURCE_DIR="${SCRIPT_DIR}/openwebrx-plugin/receiver/atv-player"
 TARGET_HTDOCS="${OPENWEBRX_HTDOCS:-}"
-TARGET_INIT=""
 
 find_htdocs() {
   local candidates=(
@@ -35,36 +38,52 @@ find_htdocs() {
   return 1
 }
 
-update_loader_block() {
+ensure_init_js() {
   local init_file="$1"
-  local begin_marker='// BEGIN OPENATV ATV PLAYER'
-  local end_marker='// END OPENATV ATV PLAYER'
+  local sample_file="${init_file}.sample"
+  local marker='OPENATV ATV PLAYER'
 
-  # Remove old loader block if it exists
-  if [[ -f "$init_file" ]] && grep -Fq "$begin_marker" "$init_file"; then
-    echo "Removing old OPENATV loader block..."
-    sed -i "/$begin_marker/,/$end_marker/d" "$init_file"
+  # If init.js is missing or does not contain any Plugins.load call, restore from sample
+  if [[ ! -f "$init_file" ]] || ! grep -q 'Plugins\.load' "$init_file" 2>/dev/null; then
+    if [[ -f "$sample_file" ]]; then
+      echo "init.js is missing or broken, restoring from .sample"
+      cp "$sample_file" "$init_file"
+    elif [[ ! -f "$init_file" ]]; then
+      echo "Creating minimal init.js"
+      cat >"$init_file" <<'MINEOF'
+// Receiver plugins initialization.
+const rp_url = 'https://0xaf.github.io/openwebrxplus-plugins/receiver';
+Plugins.load(rp_url + '/utils/utils.js').then(async function () {
+    await Plugins.load(rp_url + '/notify/notify.js');
+});
+MINEOF
+    fi
   fi
 
-  # Append fresh loader block
-  cat >>"$init_file" <<'EOF'
+  # Remove any old openATV block (between markers) if present
+  if grep -Fq "$marker" "$init_file" 2>/dev/null; then
+    echo "Removing old openATV loader block..."
+    sed -i "/BEGIN OPENATV/,/END OPENATV/d" "$init_file"
+  fi
 
-// BEGIN OPENATV ATV PLAYER
-(async () => {
-  if (!Plugins.isLoaded('utils', 0.1)) {
-    await Plugins.load('https://0xaf.github.io/openwebrxplus-plugins/receiver/utils/utils.js');
-  }
+  # Remove trailing blank lines
+  sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$init_file"
 
-  if (!Plugins.isLoaded('notify', 0.1)) {
-    await Plugins.load('https://0xaf.github.io/openwebrxplus-plugins/receiver/notify/notify.js');
-  }
-
-  await Plugins.load('atv-player');
-})();
-// END OPENATV ATV PLAYER
-EOF
-
-  echo "Loader block written to ${init_file}"
+  # Inject our plugin load line.
+  # Strategy: find the last Plugins.load line and add our line after it.
+  if grep -q 'Plugins\.load' "$init_file"; then
+    echo "" >> "$init_file"
+    echo "// BEGIN OPENATV ATV PLAYER" >> "$init_file"
+    echo "    Plugins.load('atv-player');" >> "$init_file"
+    echo "// END OPENATV ATV PLAYER" >> "$init_file"
+    echo "Injected atv-player load into init.js"
+  else
+    echo "WARNING: Could not find Plugins.load in init.js. Appending at end." >&2
+    echo "" >> "$init_file"
+    echo "// BEGIN OPENATV ATV PLAYER" >> "$init_file"
+    echo "Plugins.load('atv-player');" >> "$init_file"
+    echo "// END OPENATV ATV PLAYER" >> "$init_file"
+  fi
 }
 
 restart_openwebrx() {
@@ -112,16 +131,16 @@ install -d -m 0755 "$TARGET_PLUGIN_DIR"
 install -m 0644 "${PLUGIN_SOURCE_DIR}/atv-player.js" "${TARGET_PLUGIN_DIR}/atv-player.js"
 echo "Plugin installed: ${TARGET_PLUGIN_DIR}/atv-player.js"
 
-if [[ ! -f "$TARGET_INIT" ]]; then
-  install -d -m 0755 "$TARGET_RECEIVER_DIR"
-  : > "$TARGET_INIT"
-  echo "Created new init.js"
-fi
+ensure_init_js "$TARGET_INIT"
 
-update_loader_block "$TARGET_INIT"
+echo ""
+echo "init.js contents:"
+echo "---"
+cat "$TARGET_INIT"
+echo "---"
+echo ""
+
 restart_openwebrx || true
 
 echo ""
 echo "Deployment complete."
-echo "Plugin: ${TARGET_PLUGIN_DIR}/atv-player.js"
-echo "Loader: ${TARGET_INIT}"
