@@ -35,14 +35,18 @@ find_htdocs() {
   return 1
 }
 
-append_loader_block() {
+update_loader_block() {
   local init_file="$1"
   local begin_marker='// BEGIN OPENATV ATV PLAYER'
+  local end_marker='// END OPENATV ATV PLAYER'
 
+  # Remove old loader block if it exists
   if [[ -f "$init_file" ]] && grep -Fq "$begin_marker" "$init_file"; then
-    return 0
+    echo "Removing old OPENATV loader block..."
+    sed -i "/$begin_marker/,/$end_marker/d" "$init_file"
   fi
 
+  # Append fresh loader block
   cat >>"$init_file" <<'EOF'
 
 // BEGIN OPENATV ATV PLAYER
@@ -59,6 +63,8 @@ append_loader_block() {
 })();
 // END OPENATV ATV PLAYER
 EOF
+
+  echo "Loader block written to ${init_file}"
 }
 
 restart_openwebrx() {
@@ -100,16 +106,22 @@ TARGET_RECEIVER_DIR="${TARGET_HTDOCS}/plugins/receiver"
 TARGET_PLUGIN_DIR="${TARGET_RECEIVER_DIR}/atv-player"
 TARGET_INIT="${TARGET_RECEIVER_DIR}/init.js"
 
+echo "OpenWebRX htdocs: ${TARGET_HTDOCS}"
+
 install -d -m 0755 "$TARGET_PLUGIN_DIR"
 install -m 0644 "${PLUGIN_SOURCE_DIR}/atv-player.js" "${TARGET_PLUGIN_DIR}/atv-player.js"
+echo "Plugin installed: ${TARGET_PLUGIN_DIR}/atv-player.js"
 
 if [[ ! -f "$TARGET_INIT" ]]; then
   install -d -m 0755 "$TARGET_RECEIVER_DIR"
   : > "$TARGET_INIT"
+  echo "Created new init.js"
 fi
 
-append_loader_block "$TARGET_INIT"
+update_loader_block "$TARGET_INIT"
 restart_openwebrx || true
 
-echo "ATV plugin deployed to ${TARGET_PLUGIN_DIR}"
-echo "Receiver init file: ${TARGET_INIT}"
+echo ""
+echo "Deployment complete."
+echo "Plugin: ${TARGET_PLUGIN_DIR}/atv-player.js"
+echo "Loader: ${TARGET_INIT}"
