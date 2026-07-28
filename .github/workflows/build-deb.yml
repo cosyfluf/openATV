@@ -1,0 +1,41 @@
+name: Build .deb and create release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: sudo apt update && sudo apt install -y dpkg-dev debhelper
+
+      - name: Build .deb
+        run: |
+          chmod +x debian/rules debian/postinst debian/prerm debian/postrm
+          dpkg-buildpackage -b -us -uc
+
+      - name: Upload .deb as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openatv-deb
+          path: ../openatv_*.deb
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: openatv-deb
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: openatv_*.deb
+          generate_release_notes: true
