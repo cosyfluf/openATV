@@ -1,0 +1,10 @@
+linux-root/usr/local/bin/atv-streamer.sh usr/local/bin/
+linux-root/usr/local/bin/install-mediamtx.sh usr/local/bin/
+linux-root/etc/mediamtx/mediamtx.yml etc/mediamtx/
+linux-root/etc/openwebrx/bookmarks.d/atv_bookmarks.json etc/openwebrx/bookmarks.d/
+linux-root/etc/default/atv-streamer etc/default/
+linux-root/etc/systemd/system/mediamtx.service etc/systemd/system/
+linux-root/etc/systemd/system/atv-streamer.service etc/systemd/system/
+deploy_atv_plugin.sh usr/lib/openatv/
+openwebrx-plugin/receiver/atv-player/atv-player.js usr/lib/openatv/plugins/receiver/atv-player/
+openwebrx-plugin/receiver/init.js usr/lib/openatv/plugins/receiver/

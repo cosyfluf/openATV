@@ -48,9 +48,39 @@ That keeps the extension update-safe while still giving you a manual override pa
         └── init.js
 ```
 
-## Easy install
+## Easy install via .deb package (recommended)
 
-For most people, use these three commands on the OpenWebRX host or Raspberry Pi:
+The preferred way is to install the `.deb` package. Run these commands on the OpenWebRX host or Raspberry Pi:
+
+```bash
+sudo apt update
+sudo apt install -y dpkg-dev debhelper
+git clone https://github.com/cosyfluf/openATV
+cd openATV
+./build-deb.sh
+sudo apt install ../openatv_*.deb
+```
+
+The package will:
+
+- install required dependencies (`ffmpeg`, `curl`, `tar`, `python3`)
+- auto-detect the correct MediaMTX build for `amd64`, `arm64`, or `armv7`
+- install the bookmarks, streamer, config, and systemd services
+- enable and start the services
+- deploy the OpenWebRX+ plugin automatically
+
+To upgrade later, just pull and rebuild:
+
+```bash
+cd openATV
+git pull
+./build-deb.sh
+sudo apt install --reinstall ../openatv_*.deb
+```
+
+## Manual installation via script
+
+If you prefer not to use the `.deb` package, use the standalone installer:
 
 ```bash
 git clone https://github.com/cosyfluf/openATV
@@ -59,22 +89,7 @@ chmod +x install_openatv.sh
 sudo ./install_openatv.sh
 ```
 
-That installer will:
-
-- install the required packages
-- auto-detect the correct MediaMTX build for `amd64`, `arm64`, or `armv7`
-- install the bookmarks, streamer, config, and systemd services
-- enable and start the services
-- deploy the OpenWebRX+ plugin automatically
-
-If you update the repo later, use:
-
-```bash
-cd openATV
-git pull
-chmod +x install_openatv.sh
-sudo ./install_openatv.sh
-```
+This does the same steps as the `.deb` postinst. If you update the repo later, run the script again.
 
 ## Quick test
 

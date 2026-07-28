@@ -1,0 +1,39 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+
+        # Install/update MediaMTX binary if not present
+        if ! command -v mediamtx >/dev/null 2>&1; then
+            echo "Installing MediaMTX binary..."
+            /usr/local/bin/install-mediamtx.sh || echo "Warning: MediaMTX download failed" >&2
+        fi
+
+        # Create ATV media directory
+        mkdir -p /var/lib/openwebrx/atv
+
+        # Reload systemd and enable services
+        systemctl daemon-reload
+        systemctl enable mediamtx.service atv-streamer.service
+
+        # Deploy OpenWebRX+ plugin
+        if [ -d /usr/lib/openatv ]; then
+            /usr/lib/openatv/deploy_atv_plugin.sh || true
+        fi
+
+        # Start services
+        systemctl start mediamtx.service 2>/dev/null || true
+        systemctl start atv-streamer.service 2>/dev/null || true
+        ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+
+    *)
+        echo "postinst called with unknown argument: $1" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

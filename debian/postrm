@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove)
+        # Remove systemd service symlinks (but keep unit files for reinstall)
+        systemctl disable mediamtx.service atv-streamer.service 2>/dev/null || true
+        systemctl daemon-reload
+        ;;
+
+    purge)
+        # Remove configuration and data on purge
+        rm -rf /etc/mediamtx
+        rm -rf /etc/openwebrx/bookmarks.d/atv_bookmarks.json
+        rm -rf /etc/default/atv-streamer
+        rm -rf /var/lib/openwebrx/atv
+        rm -rf /usr/local/bin/mediamtx
+        rm -rf /usr/local/bin/install-mediamtx.sh
+        ;;
+
+    upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+
+    *)
+        echo "postrm called with unknown argument: $1" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

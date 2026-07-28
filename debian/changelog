@@ -1,0 +1,7 @@
+openatv (0.1-1) unstable; urgency=medium
+
+  * Initial Debian package.
+  * ATV/DATV video extension for OpenWebRX+.
+  * Includes MediaMTX, streamer, bookmarks, and OpenWebRX+ plugin.
+
+ -- cosyfluf <cosyfluf@users.noreply.github.com>  Tue, 28 Jul 2026 22:30:00 +0200

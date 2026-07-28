@@ -1,0 +1,16 @@
+Source: openatv
+Section: hamradio
+Priority: optional
+Maintainer: cosyfluf <cosyfluf@users.noreply.github.com>
+Build-Depends: debhelper (>= 12)
+Standards-Version: 4.5.0
+Vcs-Git: https://github.com/cosyfluf/openATV.git
+Vcs-Browser: https://github.com/cosyfluf/openATV
+
+Package: openatv
+Architecture: all
+Depends: ffmpeg, curl, tar, python3, systemd, ${misc:Depends}
+Description: ATV/DATV video extension for OpenWebRX+
+ Installs MediaMTX streaming server, ATV streamer, bookmarks,
+ systemd services, and the OpenWebRX+ ATV player plugin.
+ Supports amd64, arm64, and armv7 architectures.
