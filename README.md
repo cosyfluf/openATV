@@ -48,9 +48,23 @@ That keeps the extension update-safe while still giving you a manual override pa
         └── init.js
 ```
 
-## Easy install via .deb package (recommended)
+## Install via .deb package (Ubuntu / Raspberry Pi OS)
 
-The preferred way is to install the `.deb` package. Run these commands on the OpenWebRX host or Raspberry Pi:
+The `.deb` package is the recommended installation method for Ubuntu and Raspberry Pi OS.
+
+### From GitHub Releases (no build needed)
+
+Download the latest pre-built `.deb` from the [releases page](https://github.com/cosyfluf/openATV/releases):
+
+```bash
+sudo apt update
+curl -L https://github.com/cosyfluf/openATV/releases/latest/download/openatv.deb -o /tmp/openatv.deb
+sudo apt install /tmp/openatv.deb
+```
+
+### Build it yourself
+
+If you prefer to build locally:
 
 ```bash
 sudo apt update
@@ -69,18 +83,24 @@ The package will:
 - enable and start the services
 - deploy the OpenWebRX+ plugin automatically
 
-To upgrade later, just pull and rebuild:
+To upgrade, reinstall the `.deb`:
 
 ```bash
-cd openATV
-git pull
-./build-deb.sh
-sudo apt install --reinstall ../openatv_*.deb
+# From GitHub Releases
+curl -L https://github.com/cosyfluf/openATV/releases/latest/download/openatv.deb -o /tmp/openatv.deb
+sudo apt install --reinstall /tmp/openatv.deb
+
+# Or rebuild locally
+cd openATV && git pull && ./build-deb.sh && sudo apt install --reinstall ../openatv_*.deb
 ```
 
-## Manual installation via script
+### From APT repository (PPA)
 
-If you prefer not to use the `.deb` package, use the standalone installer:
+If you prefer `sudo apt install openatv` directly, a PPA will be available soon. Watch the [repository](https://github.com/cosyfluf/openATV) for updates.
+
+## Manual install via script
+
+If you prefer not to use a `.deb`, use the standalone installer:
 
 ```bash
 git clone https://github.com/cosyfluf/openATV
@@ -89,7 +109,7 @@ chmod +x install_openatv.sh
 sudo ./install_openatv.sh
 ```
 
-This does the same steps as the `.deb` postinst. If you update the repo later, run the script again.
+This does the same steps as the `.deb` postinst. Run the script again to update.
 
 ## Quick test
 
